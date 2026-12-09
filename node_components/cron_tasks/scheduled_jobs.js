@@ -100,7 +100,8 @@ function formatFilename(str){
 function executeJob(current_job,socketioClientId,informCallback){
 
     var runId = Math.random();
-    var joblogger = logfactory.getLogger(formatFilename(new Date().toISOString()),true,path.join("scheduled_jobs",current_job['id'] + "_" + current_job['job_name']));
+    //one logger (daily file) per job: a logger per run left an open file and a winston logger behind for every run
+    var joblogger = logfactory.getLogger("scheduledjob_" + formatFilename(current_job['id'] + current_job['job_name']),true,path.join("scheduled_jobs",current_job['id'] + "_" + current_job['job_name']));
     joblogger.info("Job Start: [" + current_job['job_name'] + "]");
     global.socketio.to(socketioClientId).emit("logmessage","Job Start: [" + current_job['job_name'] + "]");
 	//logger.log ("SCIRPT",current_job["script"])

@@ -15,7 +15,7 @@ const m_deleteIntervals = {};
 
 function ensureDeleteInterval(dir){
 	if (! m_deleteIntervals[dir]){
-		m_deleteIntervals[dir] = setInterval(function(){deleteOldFiles(dir,m_maxLogAgeMillis)},3600);
+		m_deleteIntervals[dir] = setInterval(function(){deleteOldFiles(dir,m_maxLogAgeMillis)},3600 * 1000); //hourly
 		deleteOldFiles(dir,m_maxLogAgeMillis);
 	}
 }
@@ -39,9 +39,8 @@ function getLogger(label,suppress_startup_msg = false, log_subdir = "") {
   /* returns a logger if exists, if not creates a new one */
   
   var logpath = path.join(global.approot, "/logs/",log_subdir);
-  ensureDeleteInterval(logpath);
-
   fs.ensureDirSync(logpath);
+  ensureDeleteInterval(logpath);
   if (!winston.loggers.has(label)) {
 
 	let consoleTransport = new winston.transports.Console({
@@ -114,56 +113,28 @@ const wrapper = (original) => {
 
 };
 
-const deleteOldFiles = (directory, maxAge, maxFiles) => {
+//deletes the files (not subfolders) in directory that were not written for maxAge milliseconds
+const deleteOldFiles = async (directory, maxAge) => {
 	const now = Date.now();
-  
-	// Read all files in the directory
-	fs.readdir(directory, (err, files) => {
-	  if (err) {
+	let files;
+	try {
+		files = await fs.readdir(directory, { withFileTypes: true });
+	} catch (err) {
 		console.error('Error reading directory', err);
 		return;
-	  }
-  
-	  // If there are more than maxFiles, start deleting old ones
-	  if (files.length > 10000) {
-		// Get file stats (including modification time) for each file
-		const fileStats = [];
-  
-		files.forEach(file => {
-		  const filePath = path.join(directory, file);
-		  
-		  fs.stat(filePath, (err, stats) => {
-			if (err) {
-			  console.error('Error reading file stats', err);
-			  return;
+	}
+	for (const file of files) {
+		if (!file.isFile()) continue;
+		const filePath = path.join(directory, file.name);
+		try {
+			const stats = await fs.stat(filePath);
+			if (now - stats.mtimeMs > maxAge) {
+				await fs.unlink(filePath);
+				console.log(`Deleted old file: ${file.name}`);
 			}
-  
-			// Add file stats to the array
-			fileStats.push({ file, stats });
-  
-			// After collecting all file stats, proceed to sort and delete
-			if (fileStats.length === files.length) {
-			  // Sort the files by modification time (oldest first)
-			  fileStats.sort((a, b) => a.stats.mtimeMs - b.stats.mtimeMs);
-  
-			  // Loop through sorted files and delete the oldest ones if older than maxAge
-			  fileStats.forEach(({ file, stats }) => {
-				const filePath = path.join(directory, file);
-  
-				if (now - stats.mtimeMs > maxAge) {
-				  fs.unlink(filePath, (err) => {
-					if (err) {
-					  console.error('Error deleting file', err);
-					} else {
-					  console.log(`Deleted old file: ${file}`);
-					}
-				  });
-				}
-			  });
-			}
-		  });
-		});
-	  }
-	});
-  };
+		} catch (err) {
+			console.error('Error deleting old file', filePath, err);
+		}
+	}
+};
   
