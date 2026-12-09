@@ -164,8 +164,9 @@ function submitForm(){
         m_mainForm.send("/login?referer=" + encodeURIComponent(document.referrer),"POST",function(response){
                                             if (response.xmlDoc.status == 200){
                                                 //login says ok, redirect to referrer or /
-                                                if (document.referrer)
-                                                    window.location.href = document.referrer;
+                                                var target = afterLoginUrl();
+                                                if (target)
+                                                    window.location.href = target;
                                                 else
                                                     window.location.replace("/");
                                             }else{
@@ -180,6 +181,21 @@ function submitForm(){
                                         } );
 }
 
+
+//page to open after login: the referrer, unless it is /logout or the login page itself.
+//We land here with referrer /logout when the session expired and the user (or a 401 handler) opened /logout,
+//returning there would log out again right away and the user had to log in twice.
+function afterLoginUrl(){
+    try{
+        var ref = new URL(document.referrer);
+        var path = ref.pathname.toLowerCase().replace(/\/+$/, "");
+        if (ref.origin != window.location.origin || path == "/logout" || path == "/login" || path == "/webinterface/components/login.html")
+            return "";
+        return document.referrer;
+    }catch(ex){
+        return ""; //no or invalid referrer
+    }
+}
 
 function parse_query_string(query) {
   var vars = query.split("&");

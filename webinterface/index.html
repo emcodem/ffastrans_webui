@@ -438,7 +438,7 @@
             error: function (xhr, status) {
                 if (xhr.status === 401) {
                     console.log("Unauthorized (401) - redirecting to login");
-                    window.location.href = "/logout";
+                    window.location.href = "/"; //not /logout: the login page would return there after login and log out again
                 } else {
                     console.log("Error updateing jobcount");
                 }
