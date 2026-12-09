@@ -567,6 +567,11 @@ paths:
                   active:
                     type: array
                     description: "Array of currently active/running jobs matching the request"
+                  hidden:
+                    type: array
+                    items:
+                      type: string
+                    description: "IDs of requested jobs that are finished but have no visible branch because all branches were dispelled. They never appear in 'history'."
         "400":
           description: Bad request - missing or invalid jobids
         default:

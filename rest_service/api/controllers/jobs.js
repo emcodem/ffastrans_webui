@@ -370,12 +370,13 @@ async function postJobInfo(req, res) {
         let variablesFilter = req.body.vars ? (Array.isArray(req.body.vars) ? req.body.vars : req.body.vars.split("|")) : null;
         let statusFilter = req.body.status || null;
         
+        let hiddenJobIds = []; //finished jobs without any visible branch (all dispelled)
         let a_jobs = (!statusFilter || statusFilter === 'history' || statusFilter === 'all')
-            ? await ffastrasHistoryHelper.getHistoryJobs(0, jobids.length, jobids, variablesFilter, false) : [];
+            ? await ffastrasHistoryHelper.getHistoryJobs(0, jobids.length, jobids, variablesFilter, false, hiddenJobIds) : [];
         let a_active = (!statusFilter || statusFilter === 'active' || statusFilter === 'all')
             ? await ffastrasActiveJobHelper.getActiveJobs(0, jobids.length, jobids, false) : [];
-        
-        let returnobj = { history: a_jobs, active: a_active };
+
+        let returnobj = { history: a_jobs, active: a_active, hidden: hiddenJobIds };
         res.json(returnobj);
         console.timeEnd(benchmarkId);
     } catch (err) {

@@ -274,6 +274,8 @@ async function connectDb() {
     //try{await global.db.jobs.createIndex({ worfklow:"text"}, { default_language: "english" });}catch(ex){};
     //await global.db.jobs.dropIndexes();
     ensureJobsIndexes()
+    //jobfetcher looks up all job folder ids in deleted_jobs on every fetch (also holds jobs with only dispelled branches)
+    global.db.deleted_jobs.createIndex({ job_id: 1 }, { name: "job_id_1" }).catch(ex => console.error("Could not create deleted_jobs index", ex));
     db_connected_first_time();
 }
 

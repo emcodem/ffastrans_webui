@@ -62,7 +62,9 @@ function clearJobDispelCache(jobDir, jobId) {
     }
 }
 
-async function getHistoryJobs(start, end, jobids = [], variablesFilter = null, return_id_only = false) {
+//hiddenJobIds: optional array, receives the ids of finished jobs (full_log.json written) whose branches were all
+//dispelled. Those return no rows now or ever, callers can use this to stop asking for them.
+async function getHistoryJobs(start, end, jobids = [], variablesFilter = null, return_id_only = false, hiddenJobIds = null) {
     /* returns "splits" instead of "jobs", this is problematic for caching because we want to cache jobs in order to prevent having to constantly list all split files */
     let taskArray = [];
     const cacheKeys = Object.keys(jobCache);
@@ -179,6 +181,7 @@ async function getHistoryJobs(start, end, jobids = [], variablesFilter = null, r
             continue;
         }
         const jobRows = [];
+        let dispelledCount = 0;
         // Orphan detection is provisional. Never freeze a partially completed
         // job during a gap between monitor entries or while files are written.
         let cacheable = hasFullLog;
@@ -243,8 +246,10 @@ async function getHistoryJobs(start, end, jobids = [], variablesFilter = null, r
                     dispelled = workaround_dispel_database[_logpath]?.dispel;
                     if (typeof dispelled !== "boolean") dispelled = taskjson[split_id].options?.dispel_branch?.value;
                 }
-                if (dispelled === true) //if the split ended due to dispel, hide it
+                if (dispelled === true) { //if the split ended due to dispel, hide it
+                    dispelledCount++;
                     continue;
+                }
                 let current_split = buildSplitInfo(taskjson, split_id);
                 taskArray.push(filterSplitVariables(current_split, variablesFilter));
                 jobRows.push(current_split);
@@ -257,6 +262,7 @@ async function getHistoryJobs(start, end, jobids = [], variablesFilter = null, r
         // Publish only complete reads, after the async work, so parallel calls
         // cannot see an empty or partially populated cache entry.
         if (cacheable && jobRows.length > 0) jobCache[job_id] = { version: fullLogVersion, rows: jobRows };
+        if (hiddenJobIds && cacheable && split_ids.length > 0 && dispelledCount === split_ids.length) hiddenJobIds.push(job_id);
         console.debug(`Performance job ${job_id}: ${Date.now() - perf_start}ms`);
         perf_start = Date.now();
         jobCount++;

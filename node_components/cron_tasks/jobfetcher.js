@@ -192,6 +192,7 @@ async function getJobs() {
 					let returned = (batchResponse && batchResponse.data && batchResponse.data.history) ? batchResponse.data.history : [];
 					all_history_jobs.push(...returned);
 					trackUnresolved(missing_ids, returned);
+					await excludeHiddenJobs(batchResponse.data.hidden);
 				} catch (e) {
 					console.error(`Error fetching batch of ${missing_ids.length} jobs:`, e.message);
 				}
@@ -269,6 +270,7 @@ async function importBacklogJobs(missing_ids, varsArray, host, existingCount) {
 				let returned = (batchResponse && batchResponse.data && batchResponse.data.history) ? batchResponse.data.history : [];
 				backlog_history_jobs.push(...returned);
 				trackUnresolved(batch, returned);
+				await excludeHiddenJobs(batchResponse.data.hidden);
 				// count only jobs the API actually returned; ids it could not resolve
 				// (e.g. missing full_log.json) are unresolved, not imported.
 				imported += returned.length;
@@ -601,6 +603,23 @@ function trackUnresolved(requested_ids, returned_jobs) {
 		} else {
 			unresolved.set(id, Date.now());
 		}
+	}
+}
+
+// Finished jobs whose branches were all dispelled never return history rows; /job_info lists them in "hidden".
+// Store them like deleted jobs, so the id diff stops reporting them as missing whenever their unresolved
+// cooldown expires (which started a useless backlog import and its UI messages every 10 minutes).
+async function excludeHiddenJobs(hidden_ids) {
+	if (!Array.isArray(hidden_ids) || hidden_ids.length == 0)
+		return;
+	for (let id of hidden_ids)
+		unresolved.delete(id);
+	try {
+		await global.db.deleted_jobs.bulkWrite(hidden_ids.map(id => ({
+			updateOne: { filter: { job_id: id }, update: { $setOnInsert: { job_id: id, reason: "all branches dispelled" } }, upsert: true }
+		})), { ordered: false });
+	} catch (e) {
+		console.error("Could not store dispelled jobs as excluded:", e.message);
 	}
 }
 
