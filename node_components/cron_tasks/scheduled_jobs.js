@@ -7,8 +7,8 @@ const fs = require('fs');
 const isRunning = require('is-running')
 tmp.setGracefulCleanup();
 const ffastransapi = require("../ffastransapi");
+const store = require("./scheduled_jobs_store");
 const moment = require("moment");
-const Datastore = require("@seald-io/nedb");
 const axios = require("axios");
 const logfactory = require("../../shared_modules/logger");
 const { exitCode } = require("process");
@@ -36,15 +36,25 @@ module.exports = {
     execute: async function () {
         //get all scheduled jobs from DB
        
-        //var DB = asyncdatastore.fromInstance(global.db.config);
-        var alldata = await global.db.config.findAsync({  });
-        var data = await global.db.config.findAsync({ "scheduled_jobs": { $exists: true } });
+        var data;
+        try {
+            data = await store.list();
+        } catch (ex) {
+            //cluster mode: quorum not reachable, do not run anything rather than risk double execution
+            logger.error("Could not read scheduled jobs, " + ex);
+            return;
+        }
         if (data.length>0) {
             for (jobIndex in data){
                 try {
-                    var current_job = data[jobIndex]["scheduled_jobs"];
+                    var current_job = data[jobIndex];
                     //check if job needs execution
-                    if (! await needsExecution(current_job)){
+                    var slot = await needsExecution(current_job);
+                    if (!slot){
+                        continue;
+                    }
+                    //cluster mode: only the host that claims this slot executes it
+                    if (! await store.claim(current_job, slot)){
                         continue;
                     }
                     //START JOB!
@@ -63,9 +73,8 @@ module.exports = {
   
   executeImmediate: async function(id,socketioClientId,informCallback){
         
-        var data = await global.db.config.findAsync({ "scheduled_jobs.id": id });
-        if (data){
-            var current_job = data[0]["scheduled_jobs"];
+        var current_job = await store.get(id);
+        if (current_job){
             logger.log("Executing immediate: " + id);
             return executeJob(current_job,socketioClientId,informCallback);
                     
@@ -307,8 +316,8 @@ async function needsExecution(current_job){
     if (youngest_next < new Date()){
         //job should be started now.
         //updateScheduledJob(current_job["id"],"last_message","Job is pending execution, nextstart: " + formatted_youngest);
-        
-        returnvalue = true;
+
+        returnvalue = youngest_next; //the due slot, identical on all hosts sharing the job (cluster mode claims it)
     }
 
 
@@ -359,7 +368,7 @@ async function needsExecution(current_job){
                     logger.error("Could not get information about currently running job, resetting las_job_id",ex);
                     updateScheduledJob(current_job["id"],"last_message","Reset last job id due to error getting job details: " + current_job["last_job_id"] + ex + + formatDate());
                     updateScheduledJob(current_job["id"],"last_job_id","");
-                    return true;
+                    return returnvalue;
                 }
             }
         }
@@ -369,23 +378,11 @@ async function needsExecution(current_job){
 }
 
 function updateScheduledJob(id,field,value){
-    
-   /* global.db.config.find({ "scheduled_jobs.id": id }, function (err, data) {
-            logger.log(data);
-    })
-    return;*/
-    var setObject = {};
-    setObject[ "scheduled_jobs."+ field] = value;
-    global.db.config.update({ "scheduled_jobs.id": id },{$set: setObject},{upsert:false,multi:false} ,function (err, count) {
-        if (err) {
-            logger.error("FATAL ERROR; could not update scheduled_job "+field+", contact development!")
-            throw err;
-        }
+    store.update(id,field,value).then(function(){
         logger.log("updated scheduled job ",id, field, value)
-        global.db.config.compactDatafile(); //deletes unused stuff from DB file
-        
+    },function(err){
+        logger.error("FATAL ERROR; could not update scheduled_job "+field+", contact development! " + err)
     })
-    
 }
 
 /**

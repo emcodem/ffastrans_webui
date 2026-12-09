@@ -52,6 +52,11 @@ defaultConfig.STATIC_API_TIMEOUT = 7000;
 //empty: only pages of this webinterface itself (CSRF protection, see cross_origin_protection.js)
 defaultConfig.STATIC_TRUSTED_ORIGINS = "";
 
+//scheduled jobs cluster: all webinterfaces of a farm share their scheduled jobs in the quorum folder and each run executes on one host only
+//(see node_components/cron_tasks/scheduled_jobs_store.js). Empty quorum means <STATIC_FFASTRANS_PATH>\webinterface_scheduler_quorum
+defaultConfig.STATIC_SCHEDULED_JOBS_CLUSTER_ENABLE = "false";
+defaultConfig.STATIC_SCHEDULED_JOBS_QUORUM = "";
+
 defaultConfig.STATIC_RUNNING_GRID_COL_WIDTHS_PERCENT = "5%,35%,10%,20%,10%,10%"; 
 defaultConfig.STATIC_FINISHED_GRID_COL_WIDTHS_PERCENT = "5%,35%,10%,5%,10%,20%";
 

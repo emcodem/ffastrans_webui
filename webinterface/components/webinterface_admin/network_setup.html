@@ -192,6 +192,25 @@ function init(){
                 labelWidth: label_width,
                 preMessage:"Comma separated, e.g. https://portal.example.com. Other web applications whose pages may change data in this webinterface. Leave empty unless you integrate another web application."
             },
+            {
+                type: "checkbox",
+                name: "STATIC_SCHEDULED_JOBS_CLUSTER_ENABLE",
+                checked: m_serverconfig["STATIC_SCHEDULED_JOBS_CLUSTER_ENABLE"] + "" == "true",
+                label: "Scheduled Jobs Cluster",
+                labelPosition: "left",
+                labelWidth: label_width,
+                preMessage:"Share scheduled jobs with the other webinterfaces of this farm, each run executes on one host only. See documentation on the right."
+            },
+            {
+                name: "STATIC_SCHEDULED_JOBS_QUORUM",
+                value: m_serverconfig["STATIC_SCHEDULED_JOBS_QUORUM"] || "",
+                type: "input",
+                label: "Scheduled Jobs Quorum",
+                labelPosition: "left",
+                labelWidth: label_width,
+                placeholder: "<FFAStrans path>\\webinterface_scheduler_quorum",
+                preMessage:"Shared folder for the scheduled jobs cluster, must be the same on all hosts. Empty: folder next to the FFAStrans installation."
+            },
     ]
     })
 
@@ -293,6 +312,30 @@ function showConfigWindow(win_text,win_url){
     <div id="hidden_documentation" style="display:none">
         <div id="documentation" style="font-family:Tahoma;font-size:12px;margin-left:20px;white-space: pre-wrap">
             <!-- Each form field has its own documentation, no need for extra docs?-->
+<b>Scheduled Jobs Cluster</b>
+Use this when a webinterface is installed on several hosts of the same FFAStrans farm.
+Enabled on all hosts, they share one list of scheduled jobs and every scheduled run executes on exactly one host.
+If a host is down, any other host that is up executes the run. Which host executes a run is not fixed, the first one wins.
+
+How it works:
+- Jobs are stored in the Quorum folder instead of the local database, so a job edited on one host shows up on all hosts.
+- For each due run, the hosts try to create a claim file in the Quorum folder. The file server lets exactly one of them succeed, only that host executes the run.
+- If the Quorum folder cannot be reached, this host executes no scheduled jobs at all, the other hosts take over.
+- The column Last Message shows which host started the last run.
+
+<b>Scheduled Jobs Quorum</b>
+Folder that all hosts can write to, e.g. \\server\share\webinterface_scheduler_quorum. All hosts must use the same folder.
+Leave empty to use the folder webinterface_scheduler_quorum inside the FFAStrans installation.
+
+Enabling:
+The first host that enables the cluster creates the Quorum folder and copies its local scheduled jobs into it.
+Hosts enabled later use the jobs from the Quorum folder, their own local jobs are not copied. Recreate jobs that only existed on such a host.
+Disabling the cluster on a host switches it back to its local jobs as they were before enabling.
+
+Notes:
+- All hosts must use the same time zone.
+- If all hosts were down, a missed run executes once as soon as one host is back, same as without cluster.
+- If two users save the same job at the same time, the last save wins.
         </div>
     </div>
 
