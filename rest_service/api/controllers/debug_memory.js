@@ -62,16 +62,6 @@ function getSnapshot() {
         };
     }
 
-    // FilesystemWatcher cache (workflows)
-    if (global.workflowFileSystemWatcher) {
-        const wfCache = global.workflowFileSystemWatcher.cache || {};
-        const wfSize = Object.keys(wfCache).length;
-        caches['workflowFileSystemWatcher'] = {
-            entries: wfSize,
-            estimatedBytes: formatBytes(roughSizeOf(wfCache))
-        };
-    }
-
     return {
         timestamp: new Date().toISOString(),
         pid: process.pid,

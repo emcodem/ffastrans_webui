@@ -24,7 +24,6 @@ These persist for the lifetime of the process. Check `/debug/memory` for current
 - **Response-level caches** — `jobs_cache`, `tickets_cache` in their respective controllers. TTL-based, bounded by design.
 - **`jobCache`** in `ffastrans_history_jobs.js` — keyed by job_id, each entry is an array of split objects. Trimmed at 1000 entries.
 - **`workaround_dispel_database`** in `ffastrans_history_jobs.js` — keyed by log file path, stores `{dispel: bool}`. Trimmed at 5000 entries.
-- **`FilesystemWatcher.cache`** — `global.workflowFileSystemWatcher`. Stores parsed workflow JSON. Bounded by actual file count on disk (typically small).
 
 ### Transient memory (request-scoped)
 These are the main cause of load-related spikes:

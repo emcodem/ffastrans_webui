@@ -65,16 +65,14 @@ async function poll() {
                 'External'.padStart(10) +
                 '  | jobCache'.padEnd(12) +
                 'dispelDb'.padStart(10) +
-                'wfWatcher'.padStart(10) +
                 'Uptime'.padStart(10)
             );
-            console.log('-'.repeat(110));
+            console.log('-'.repeat(100));
         }
 
         const caches = snap.caches || {};
         const jc = caches['ffastrans_history_jobs.jobCache'] || {};
         const dd = caches['ffastrans_history_jobs.workaround_dispel_database'] || {};
-        const wf = caches['workflowFileSystemWatcher'] || {};
 
         const deltaStr = sampleCount === 1 ? '—' : (rssDelta >= 0 ? '+' : '') + mb(rssDelta);
 
@@ -87,7 +85,6 @@ async function poll() {
             m.external.padStart(10) +
             `  | ${(jc.entries ?? '?')}`.padEnd(12) +
             String(dd.entries ?? '?').padStart(10) +
-            String(wf.entries ?? '?').padStart(10) +
             `${snap.uptimeSeconds}s`.padStart(10)
         );
     } catch (err) {

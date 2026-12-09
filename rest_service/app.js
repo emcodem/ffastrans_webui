@@ -25,7 +25,6 @@ const logfactory = require("../shared_modules/logger.js");
 /* swagger init */
 const { initialize } = require('express-openapi');
 /* internal modules */
-const FilesystemWatcher = require("./api/controllers/common/filesystem_watcher.js");
 
 dns.setDefaultResultOrder("ipv4first"); //node 18 tends to take ipv6 first, this forces it to use ipv4first.
 
@@ -335,9 +334,4 @@ async function start_server( _listenport,globalconf,_listenhost){
 
 	app.use('/', swaggerUi.serve);
   app.get('/', swaggerUi.setup(swaggerDocument)); //only serves the swagger docs on /, anything else must be a method or returns 404
-
-
-  //initialize filesystem watchers
-  global.workflowFileSystemWatcher = 
-  new FilesystemWatcher(path.join(global.api_config["s_SYS_CONFIGS_DIR"], "/workflows"));
 }

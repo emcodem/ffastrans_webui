@@ -175,7 +175,8 @@ async function get_wf_name(wf_id){
             return wf_obj["wf_name"];
 }
 
-async function json_files_to_array(dir) {
+//ext: optional, only read files ending with it (e.g. ".json")
+async function json_files_to_array(dir, ext) {
     if (!dir){return []}
     var a_results = [];
     var allfiles;
@@ -185,6 +186,8 @@ async function json_files_to_array(dir) {
         if (ex.code === 'ENOENT') return []; // directory doesn't exist yet
         throw ex;
     }
+    if (ext)
+        allfiles = allfiles.filter(f => f.toLowerCase().endsWith(ext.toLowerCase()));
         
     const pool = await PromisePool
     .for(allfiles)

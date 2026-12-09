@@ -201,19 +201,12 @@ async function getWorkflows(req, res) {
     let callId = Math.random().toString(36);
     console.time("getWorkflows full api call, nodetails " + req.query.nodetails + " " + callId);
 
-    if (!global.workflowFileSystemWatcher){
-        //this filesystemwatcher runs forever in the background, syncing the wf directory with memory cache
-        //should we initialize this in the main app.js?
-
-    }
-    if (!global.workflowFileSystemWatcher.lastPollingDuration){
-        console.log("Waiting for workflowFileSystemWatcher first run to complete");
-        return res.status(503).send("Waiting for workflowFileSystemWatcher first run to complete");
-    }
 	try {
         var o_return = {discovery:req.headers.referer,workflows:[]};
-        o_return.workflows = global.workflowFileSystemWatcher.getCachedContentAsArray();
-         
+        //read all workflows from disk on every call, the folder is the single source of truth
+        var s_wf_path = path.join(global.api_config["s_SYS_CONFIGS_DIR"],"workflows");
+        o_return.workflows = await helpers.json_files_to_array(s_wf_path, ".json");
+
         if (!req.query.nodetails){
             await add_user_vars (o_return);
             await add_status    (o_return.workflows);
@@ -256,37 +249,6 @@ async function getWorkflows(req, res) {
         return res.status(500).send(err.stack.toString());
 	}
 
-}
-
-async function getWorkflows_Ex(req, res) {
-    let callId = Math.random().toString(36);
-    console.time("getWorkflows full api call " + callId)
-    var o_req = req.body;
-	try {
-        var o_return = {discovery:req.headers.referer,workflows:[]};
-        //read all workflows 
-        var s_wf_path = path.join(path.join(global.api_config["s_SYS_CONFIGS_DIR"],"workflows"),"");
-        o_return.workflows = await helpers.json_files_to_array(s_wf_path);
-        console.timeEnd("getWorkflows full api call " + callId);
-        if (!req.query.nodetails){
-            await add_user_vars (o_return);
-            await add_status    (o_return.workflows);
-        }
-        
-        if (req.query.id){
-            o_return.workflows = o_return.workflows.filter(wf=>{
-                return wf.wf_id == req.query.id;
-            })
-        }
-        
-        res.json(o_return);
-        res.    end();
-	} catch(err) {
-        console.timeEnd("getWorkflows full api call " + callId);
-		console.debug(err);
-        return res.status(500).send(err.stack.toString());
-	}
-    
 }
 
 async function add_status(a_workflows){
