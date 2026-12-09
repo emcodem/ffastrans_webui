@@ -960,15 +960,20 @@ function setGridValueByColName(rowId,col_name,new_val){
     }
 }
 
+var m_updateJobsFailed = false;
 function updateJobs(){
 //update last_start
    $.ajax({
         url:  ("/scheduledjobs") ,
         type: "GET",
         success: function (response) {
-            response = JSON.parse(response) 
+            m_updateJobsFailed = false;
+            response = JSON.parse(response)
             for (let i in response){
                 var _job = response[i]['scheduled_jobs'];
+                if (!m_mainGrid.doesRowExist(_job["id"])){
+                    continue; //added meanwhile, e.g. on another host. Shows up after reloading the page
+                }
                 for (var colidx = 0; colidx < m_mainGrid.getColumnsNum(); colidx++){ //this is for supporting dynamic adding of columns to the grid while at the same time support reordering of columns
                     var colName = m_mainGrid.getColumnId(colidx);
                     //todo: can change to setGridValueByColName
@@ -983,14 +988,17 @@ function updateJobs(){
                     }    
                     if (colName == "error_list"){
                         m_mainGrid.cells(_job["id"],colidx).setValue(_job["error_list"]);//last start
-                    }                      
+                    }
                 }
                 continue;
             }
         },
         error: function (xhr, status) {
-            dhtmlx.message("Fatal error, could not load serverconfig. " );
-            document.body.innerHTML="Fatal error, could not load serverconfig. "+ xhr.responseText;
+            //runs every 3 seconds: report once and keep the page, the next refresh may succeed
+            if (!m_updateJobsFailed){
+                dhtmlx.message("Could not refresh scheduled jobs status. " + xhr.responseText);
+            }
+            m_updateJobsFailed = true;
         }
     });
     
@@ -1006,12 +1014,13 @@ function loadJobs(dhxGrid){
 				var _job = response[i]['scheduled_jobs'];
                 console.log("debug job:",_job)
 				createJobRowInGrid(_job,dhxGrid);
+                rememberSavedJob(_job["id"]);
                 continue;
             }
         },
         error: function (xhr, status) {
-            dhtmlx.message("Fatal error, could not load serverconfig. " );
-            document.body.innerHTML="Fatal error, could not load serverconfig. "+ xhr.responseText;
+            dhtmlx.message("Fatal error, could not load scheduled jobs. " );
+            document.body.innerHTML="Fatal error, could not load scheduled jobs. "+ xhr.responseText;
         }
     });
     
@@ -1045,8 +1054,24 @@ function createJobRowInGrid(_job,dhxGrid){
 }
 
 
+//rows as last loaded from or saved to the server. Saving sends only rows the user changed since then, so a page that
+//stays open does not write its old copy of jobs back that were changed or deleted meanwhile (by another user, or on
+//another host when the scheduled jobs cluster is enabled)
+var m_savedJobs = {};
+var STATUS_COLUMNS = ["last_start","next_start","last_message","error_list"]; //refreshed by updateJobs, never edited by the user
+
+function comparableJob(jobobj){
+    var copy = Object.assign({}, jobobj);
+    STATUS_COLUMNS.forEach(function(col){ delete copy[col]; });
+    return JSON.stringify(copy);
+}
+
+function rememberSavedJob(rId){
+    m_savedJobs[rId] = comparableJob(getRowDataJson(rId));
+}
+
 function saveJobGrid(rIdToSave,callback){
-    m_mainGrid.forEachRow(function(rId){ 
+    m_mainGrid.forEachRow(function(rId){
         for (let i=1;i<7;i++){
             m_mainGrid.validateCell(rId,i);  //set or removes red underlines
         }
@@ -1056,8 +1081,16 @@ function saveJobGrid(rIdToSave,callback){
                 return;//used to save only one row instead of all rows
             }
         }
-        
+
         var jobobj = getRowDataJson(rId);
+        var comparable = comparableJob(jobobj);
+        if (m_savedJobs[rId] === comparable){
+            //unchanged since loaded or last saved
+            if (callback){
+                callback();
+            }
+            return;
+        }
 
         $.ajax({
             url:  ("/scheduledjobs"),
@@ -1066,6 +1099,7 @@ function saveJobGrid(rIdToSave,callback){
             context: this,
             data: {job :JSON.stringify(jobobj)},
             success: function () {;
+                m_savedJobs[rId] = comparable;
                 if (callback){
                     callback();
                 }
@@ -1103,6 +1137,7 @@ function deleteJob(id){
                         success: function () {
                             dhtmlx.message("Job successfully deleted.");
                             m_mainGrid.deleteRow(id);
+                            delete m_savedJobs[id];
                             //m_mainGrid.deleteSelectedRows();
                         },
                         error: function (xhr, status) {
