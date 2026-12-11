@@ -39,7 +39,7 @@ module.exports = async function (app, passport) {
         
         m_req_count++;
         try {
-            if (global.config["alternate-server"] == "true") {
+            if (global.config["alternate-server"] === true || global.config["alternate-server"] === "true") { //server sets a boolean, older/db configs may hold the string
                 res.json({sys: {Review:0, Success: 0, Error: 0, Cancelled: 0, Queued: 0, Running: 0, Users: global.logged_in_users_count}});
                 return; 
             }

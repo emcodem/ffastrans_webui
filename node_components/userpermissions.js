@@ -152,7 +152,7 @@ async function checkworkflowpermission(username,wf_name){
     }
 
     if (!workflowCache.workflows){
-        if (global.config["alternate-server"] == true){ //must check if true because can be string 'false'
+        if (global.config["alternate-server"] === true || global.config["alternate-server"] === "true"){ //accept boolean true or string "true" ("false" string must not match)
             let all_workflows = await global.jobfetcher.getWorkflowList();
             workflowCache.workflows = all_workflows.data.workflows;
         }else{
