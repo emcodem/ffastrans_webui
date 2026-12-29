@@ -136,6 +136,17 @@ async function readJson(file) {
     }
 }
 
+//like readJson, but a missing file is retried for a moment: while another host renames its temp file over the
+//target, SMB can briefly report the target as not existing. Treating that as "no state" made an update write only
+//its own field and wipe the rest (e.g. last_start, after which the job never became due again).
+async function readJsonExisting(file) {
+    for (let attempt = 1; ; attempt++) {
+        const obj = await readJson(file);
+        if (obj || attempt >= 5) return obj; //still missing: genuinely new (e.g. job saved but never run)
+        await sleep(100 * attempt);
+    }
+}
+
 //write to a temp file and rename it over the target, so other hosts never read a half written file
 async function writeJson(file, obj) {
     const tmp = file + "." + HOSTNAME + "." + process.pid + ".tmp";
@@ -204,7 +215,7 @@ async function clusterUpdateNow(id, fields) {
         await writeJson(jobFile(id), { ...(await readJson(jobFile(id))), ...definitionFields });
     const stateFields = pick(fields, RUNTIME_FIELDS);
     if (Object.keys(stateFields).length)
-        await writeJson(stateFile(id), { ...(await readJson(stateFile(id))), ...stateFields });
+        await writeJson(stateFile(id), { ...(await readJsonExisting(stateFile(id))), ...stateFields });
 }
 
 async function clusterRemove(id) {

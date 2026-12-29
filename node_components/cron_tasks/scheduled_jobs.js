@@ -296,8 +296,16 @@ async function needsExecution(current_job){
     var youngest_next = new Date("9999"); //hight start date, year 9999
     for (var _idx in crons){ 
         var _cur_cron = crons[_idx];
+        var _base_date = last_start_date;
+        if (!_base_date){
+            //no reference time (job never ran and has no date_created, or its state was lost): counting from now
+            //would put the next start always in the future and the job would never run. Base it just before the
+            //latest past slot instead, so that slot is due now; after the run last_start is set again.
+            var _prev = parser.parseExpression(_cur_cron,{currentDate: new Date(), iterator: false}).prev();
+            _base_date = new Date(_prev.getTime() - 1000);
+        }
         var _interval = parser.parseExpression(_cur_cron,{//parseExpression func needs last_start_date to calcualte next interval, but why can it not work with current date?
-            currentDate: last_start_date,
+            currentDate: _base_date,
             iterator: false
           });
         var current_next = new Date(_interval.next());
